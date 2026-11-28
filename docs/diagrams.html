@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Shotwin · C4 and UML</title><style>html{color:#142643;background:#eaf0f8;font-family:"Segoe UI",Tahoma,sans-serif;scroll-behavior:smooth}
+body{margin:0} header,main,footer{max-width:1064px;margin:auto;padding:24px 20px}
+header{padding-top:44px} h1,h2{margin:.15em 0;line-height:1.15} h1{font-size:clamp(2.35rem,6vw,3.65rem);letter-spacing:-.055em} h2{font-size:1.43rem}
+p{line-height:1.55;margin:.52rem 0} a{color:#164d9e;text-underline-offset:3px}
+.eyebrow{font:600 .8rem Consolas,monospace;letter-spacing:.1em;color:#426184}
+nav{display:flex;flex-wrap:wrap;gap:.55rem 1rem;margin-top:1rem;font-size:.87rem}
+main{padding-top:8px} section{background:#fff;border:1px solid #cbd7e6;border-radius:8px;margin-bottom:20px;padding:17px 18px;scroll-margin-top:12px}
+figure{margin:12px 0 0} .diagram{overflow-x:auto;background:#f8fafc;border:1px solid #e2e9f3;border-radius:6px}
+svg{display:block;width:100%;height:auto} figcaption{font-size:.9rem;color:#405573;margin-top:.65rem}
+svg text{fill:#142643;font-family:"Segoe UI",Tahoma,sans-serif}.name{font-size:17px;font-weight:650}.sub{font-size:13px;fill:#425775}
+.tag,.code,.arrow-label{font-family:Consolas,monospace;font-size:12px}.tag{font-weight:700;fill:#365478;letter-spacing:.06em}.code{fill:#263e60}
+.arrow-label{font-size:11px;font-weight:700;fill:#324968}.mask{fill:#f8fafc}
+.box,.external,.focus,.boundary,.fragment{fill:white;stroke:#8195b1;stroke-width:1.2}
+.external,.boundary{stroke-dasharray:5 4}.boundary,.fragment{fill:none}.focus{fill:#e7f0ff;stroke:#2160bb;stroke-width:1.5}
+.edge,.rule,.lifeline{fill:none;stroke:#425775;stroke-width:1.3}.dependency,.implements,.lifeline{stroke-dasharray:5 4}
+.rule,.lifeline{stroke:#91a3bb}.ring{stroke:#142643;fill:none}.dot{fill:#142643}
+a:focus-visible,.diagram:focus-visible{outline:2px solid #2160bb;outline-offset:3px}
+@media print{html{background:white}section{break-inside:avoid}nav{display:none}.diagram{overflow:visible}svg{min-width:0!important}}</style></head>
+<body><header><p class="eyebrow">SHOTWIN / DESIGN SPECIFICATION</p><h1>C4 and UML</h1><p>Historical architecture baseline. See the <a href="../README.md">README</a> for current behavior.</p><p lang="th">แผนภาพสถาปัตยกรรมเดิม ดู <a href="../README.md">README</a> สำหรับพฤติกรรมปัจจุบัน</p><p>Architecture and internal behavior of the native Windows screenshot utility.</p><p lang="th">สถาปัตยกรรมและพฤติกรรมภายในของ native Windows screenshot utility</p><p><a href="design.md">Product &amp; Architecture</a> · <a href="low-level-design.md">Low-Level Design</a></p><nav aria-label="สารบัญแผนภาพ"><a href="#c4-context">C4 L1 · System context</a><a href="#c4-container">C4 L2 · Containers</a><a href="#c4-components">C4 L3 · Desktop components</a><a href="#c4-code">C4 L4 · Capture classes</a><a href="#c4-deploy">C4 · Deployment</a><a href="#uml-document">UML · Editor document classes</a><a href="#uml-capture">UML · Capture dispatch sequence</a><a href="#uml-export">UML · Export sequence</a><a href="#uml-capture-state">UML · Capture session state</a><a href="#uml-stitch">UML · Scroll stitching activity</a></nav></header><main><section id="c4-context"><h2>C4 L1 · System context</h2><p>The user captures and edits locally through Shotwin and shares to other Windows apps or files.</p><p lang='th'>ผู้ใช้จับและแก้ภาพด้วย Shotwin โดย Windows จัดหา pixels และ clipboard และผู้ใช้เลือกปลายทางไฟล์</p><figure><div class="diagram" tabindex="0" aria-label="C4 L1 · System context"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="c4-context-title c4-context-desc" viewBox="0 0 1000 342" style="min-width:1000px">
+<title id="c4-context-title">C4 L1 · System context</title><desc id="c4-context-desc">ผู้ใช้จับและแก้ภาพด้วย Shotwin โดย Windows จัดหา pixels และ clipboard และผู้ใช้เลือกปลายทางไฟล์</desc>
+<defs><marker id="c4-context-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#425775"/></marker><marker id="c4-context-triangle" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" orient="auto"><path d="M0 0L10 5L0 10Z" fill="white" stroke="#425775"/></marker></defs>
+<rect width="1000" height="342" fill="#f8fafc"/>
+<path d="M 220,162 L 344,162" class="edge arrow" marker-end="url(#c4-context-arrow)"/>
+<path d="M 556,140 L 632,140 Q 640,140 640,132 L 640,82 Q 640,74 648,74 L 736,74" class="edge arrow" marker-end="url(#c4-context-arrow)"/>
+<path d="M 556,182 L 736,182" class="edge arrow" marker-end="url(#c4-context-arrow)"/>
+<path d="M 556,198 L 660,198 Q 668,198 668,206 L 668,274 Q 668,282 676,282 L 736,282" class="edge arrow" marker-end="url(#c4-context-arrow)"/>
+<rect x="227.0" y="137" width="110" height="18" rx="2" class="mask"/>
+<text x="282" y="150" class="arrow-label" text-anchor="middle">CAPTURE / EDIT</text>
+<rect x="595.5" y="50" width="89" height="18" rx="2" class="mask"/>
+<text x="640" y="63" class="arrow-label" text-anchor="middle">WIN32 / WGC</text>
+<rect x="606.5" y="157" width="75" height="18" rx="2" class="mask"/>
+<text x="644" y="170" class="arrow-label" text-anchor="middle">CLIPBOARD</text>
+<rect x="661.5" y="257" width="61" height="18" rx="2" class="mask"/>
+<text x="692" y="270" class="arrow-label" text-anchor="middle">SAVE AS</text>
+<rect x="48" y="120" width="172" height="92" rx="6" class="box"/>
+<text x="62" y="140" class="tag" text-anchor="start">PERSON</text>
+<text x="62" y="164" class="name" text-anchor="start">Windows user</text>
+<text x="62" y="186" class="sub" text-anchor="start">Capture, edit, share</text>
+<rect x="344" y="120" width="212" height="92" rx="6" class="focus"/>
+<text x="358" y="140" class="tag" text-anchor="start">SOFTWARE SYSTEM</text>
+<text x="358" y="164" class="name" text-anchor="start">Shotwin</text>
+<text x="358" y="186" class="sub" text-anchor="start">Native screenshot utility</text>
+<rect x="736" y="28" width="212" height="92" rx="6" class="external"/>
+<text x="750" y="48" class="tag" text-anchor="start">EXTERNAL SYSTEM</text>
+<text x="750" y="72" class="name" text-anchor="start">Windows desktop</text>
+<text x="750" y="94" class="sub" text-anchor="start">Targets and OS services</text>
+<rect x="736" y="136" width="212" height="92" rx="6" class="external"/>
+<text x="750" y="156" class="tag" text-anchor="start">EXTERNAL SYSTEM</text>
+<text x="750" y="180" class="name" text-anchor="start">Receiving apps</text>
+<text x="750" y="202" class="sub" text-anchor="start">Paste image or text</text>
+<rect x="736" y="244" width="212" height="76" rx="6" class="external"/>
+<text x="750" y="264" class="tag" text-anchor="start">EXTERNAL LOCATION</text>
+<text x="750" y="288" class="name" text-anchor="start">User folders</text>
+</svg></div><figcaption>กล่องเส้นประคือระบบหรือปลายทางภายนอก · ลูกศรระบุช่องทางที่ใช้</figcaption></figure></section>
+<section id="c4-container"><h2>C4 L2 · Containers</h2><p>Shotwin has one packaged executable and a per-user data store.</p><p lang='th'>Shotwin มี packaged executable หนึ่งตัวและพื้นที่เก็บ settings กับ scroll spool ภายใน LocalState</p><figure><div class="diagram" tabindex="0" aria-label="C4 L2 · Containers"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="c4-container-title c4-container-desc" viewBox="0 0 1000 340" style="min-width:1000px">
+<title id="c4-container-title">C4 L2 · Containers</title><desc id="c4-container-desc">Shotwin มี packaged executable หนึ่งตัวและพื้นที่เก็บ settings กับ scroll spool ภายใน LocalState</desc>
+<defs><marker id="c4-container-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#425775"/></marker><marker id="c4-container-triangle" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" orient="auto"><path d="M0 0L10 5L0 10Z" fill="white" stroke="#425775"/></marker></defs>
+<rect width="1000" height="340" fill="#f8fafc"/>
+<rect x="260" y="36" width="700" height="260" rx="6" class="boundary"/>
+<text x="274" y="56" class="tag" text-anchor="start">SHOTWIN SYSTEM</text>
+<path d="M 216,170 L 308,170" class="edge arrow" marker-end="url(#c4-container-arrow)"/>
+<path d="M 552,170 L 704,170" class="edge arrow" marker-end="url(#c4-container-arrow)"/>
+<rect x="249.0" y="145" width="26" height="18" rx="2" class="mask"/>
+<text x="262" y="158" class="arrow-label" text-anchor="middle">UI</text>
+<rect x="576.5" y="145" width="103" height="18" rx="2" class="mask"/>
+<text x="628" y="158" class="arrow-label" text-anchor="middle">LOCAL FILE IO</text>
+<rect x="44" y="130" width="172" height="84" rx="6" class="box"/>
+<text x="58" y="150" class="tag" text-anchor="start">PERSON</text>
+<text x="58" y="174" class="name" text-anchor="start">Windows user</text>
+<text x="58" y="196" class="sub" text-anchor="start">Tray / editor</text>
+<rect x="308" y="124" width="244" height="96" rx="6" class="focus"/>
+<text x="322" y="144" class="tag" text-anchor="start">APPLICATION</text>
+<text x="322" y="168" class="name" text-anchor="start">Shotwin.exe</text>
+<text x="322" y="190" class="sub" text-anchor="start">Rust · Win32 · DirectX</text>
+<rect x="704" y="124" width="208" height="96" rx="6" class="box"/>
+<text x="718" y="144" class="tag" text-anchor="start">DATA STORE</text>
+<text x="718" y="168" class="name" text-anchor="start">Package LocalState</text>
+<text x="718" y="190" class="sub" text-anchor="start">JSON + bounded spool</text>
+</svg></div><figcaption>แต่ละกล่องในขอบ Shotwin เป็น application หรือ data store · LocalState ใช้ file I/O</figcaption></figure></section>
+<section id="c4-components"><h2>C4 L3 · Desktop components</h2><p>In-process components handle capture, editing, recognition, scrolling and output.</p><p lang='th'>Shell สั่ง capture, scroll และ editor; editor เรียก recognition และ output ขณะที่ shell ใช้ settings</p><figure><div class="diagram" tabindex="0" aria-label="C4 L3 · Desktop components"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="c4-components-title c4-components-desc" viewBox="0 0 1000 514" style="min-width:1000px">
+<title id="c4-components-title">C4 L3 · Desktop components</title><desc id="c4-components-desc">Shell สั่ง capture, scroll และ editor; editor เรียก recognition และ output ขณะที่ shell ใช้ settings</desc>
+<defs><marker id="c4-components-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#425775"/></marker><marker id="c4-components-triangle" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" orient="auto"><path d="M0 0L10 5L0 10Z" fill="white" stroke="#425775"/></marker></defs>
+<rect width="1000" height="514" fill="#f8fafc"/>
+<rect x="24" y="24" width="952" height="464" rx="6" class="boundary"/>
+<text x="38" y="44" class="tag" text-anchor="start">SHOTWIN.EXE</text>
+<path d="M 244,202 L 282,202 Q 290,202 290,194 L 290,126 Q 290,118 298,118 L 350,118" class="edge arrow" marker-end="url(#c4-components-arrow)"/>
+<path d="M 706,118 L 562,118" class="edge arrow" marker-end="url(#c4-components-arrow)"/>
+<path d="M 244,235 L 350,235" class="edge arrow" marker-end="url(#c4-components-arrow)"/>
+<path d="M 244,259 L 262,259 Q 270,259 270,267 L 270,401 Q 270,409 278,409 L 350,409" class="edge arrow" marker-end="url(#c4-components-arrow)"/>
+<path d="M 562,242 L 706,242" class="edge arrow" marker-end="url(#c4-components-arrow)"/>
+<path d="M 562,284 L 626,284 Q 634,284 634,292 L 634,357 Q 634,365 642,365 L 706,365" class="edge arrow" marker-end="url(#c4-components-arrow)"/>
+<path d="M 152,185 L 152,68 Q 152,60 160,60 L 802,60 Q 810,60 810,68 L 810,74" class="edge arrow" marker-end="url(#c4-components-arrow)"/>
+<rect x="286.5" y="93" width="47" height="18" rx="2" class="mask"/>
+<text x="310" y="106" class="arrow-label" text-anchor="middle">START</text>
+<rect x="589.5" y="93" width="89" height="18" rx="2" class="mask"/>
+<text x="634" y="106" class="arrow-label" text-anchor="middle">LIVE FRAMES</text>
+<rect x="262.0" y="210" width="68" height="18" rx="2" class="mask"/>
+<text x="296" y="223" class="arrow-label" text-anchor="middle">OPEN DOC</text>
+<rect x="275.0" y="384" width="68" height="18" rx="2" class="mask"/>
+<text x="309" y="397" class="arrow-label" text-anchor="middle">SETTINGS</text>
+<rect x="596.5" y="217" width="75" height="18" rx="2" class="mask"/>
+<text x="634" y="230" class="arrow-label" text-anchor="middle">RECOGNIZE</text>
+<rect x="619.5" y="340" width="89" height="18" rx="2" class="mask"/>
+<text x="664" y="353" class="arrow-label" text-anchor="middle">EXPORT PLAN</text>
+<rect x="434.0" y="36" width="96" height="18" rx="2" class="mask"/>
+<text x="482" y="49" class="arrow-label" text-anchor="middle">START SCROLL</text>
+<rect x="60" y="185" width="184" height="88" rx="6" class="box"/>
+<text x="74" y="205" class="tag" text-anchor="start">COMPONENT</text>
+<text x="74" y="229" class="name" text-anchor="start">Shell</text>
+<text x="74" y="251" class="sub" text-anchor="start">Tray / overlay / preview</text>
+<rect x="350" y="74" width="212" height="88" rx="6" class="focus"/>
+<text x="364" y="94" class="tag" text-anchor="start">COMPONENT</text>
+<text x="364" y="118" class="name" text-anchor="start">Capture</text>
+<text x="364" y="140" class="sub" text-anchor="start">WGC / DXGI adapters</text>
+<rect x="706" y="74" width="208" height="88" rx="6" class="box"/>
+<text x="720" y="94" class="tag" text-anchor="start">COMPONENT</text>
+<text x="720" y="118" class="name" text-anchor="start">Scroll</text>
+<text x="720" y="140" class="sub" text-anchor="start">ROI / stitching</text>
+<rect x="350" y="221" width="212" height="88" rx="6" class="focus"/>
+<text x="364" y="241" class="tag" text-anchor="start">COMPONENT</text>
+<text x="364" y="265" class="name" text-anchor="start">Editor</text>
+<text x="364" y="287" class="sub" text-anchor="start">Document / renderer</text>
+<rect x="706" y="198" width="208" height="88" rx="6" class="box"/>
+<text x="720" y="218" class="tag" text-anchor="start">COMPONENT</text>
+<text x="720" y="242" class="name" text-anchor="start">Recognition</text>
+<text x="720" y="264" class="sub" text-anchor="start">Local OCR / QR</text>
+<rect x="706" y="322" width="208" height="88" rx="6" class="box"/>
+<text x="720" y="342" class="tag" text-anchor="start">COMPONENT</text>
+<text x="720" y="366" class="name" text-anchor="start">Output</text>
+<text x="720" y="388" class="sub" text-anchor="start">WIC / clipboard / pin</text>
+<rect x="350" y="365" width="212" height="88" rx="6" class="box"/>
+<text x="364" y="385" class="tag" text-anchor="start">COMPONENT</text>
+<text x="364" y="409" class="name" text-anchor="start">Settings</text>
+<text x="364" y="431" class="sub" text-anchor="start">Config and capabilities</text>
+</svg></div><figcaption>การเรียกภายใน process · ผลงานข้าม thread ส่งผ่าน immutable asset หรือ revision</figcaption></figure></section>
+<section id="c4-code"><h2>C4 L4 · Capture classes</h2><p>The coordinator opens a capture backend session and copies leased frames into owned assets.</p><p lang='th'>CaptureCoordinator สร้าง capture session ผ่าน backend interface; frame lease ใช้สำหรับโอน pixels ไปเป็น owned asset</p><figure><div class="diagram" tabindex="0" aria-label="C4 L4 · Capture classes"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="c4-code-title c4-code-desc" viewBox="0 0 1000 510" style="min-width:1000px">
+<title id="c4-code-title">C4 L4 · Capture classes</title><desc id="c4-code-desc">CaptureCoordinator สร้าง capture session ผ่าน backend interface; frame lease ใช้สำหรับโอน pixels ไปเป็น owned asset</desc>
+<defs><marker id="c4-code-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#425775"/></marker><marker id="c4-code-triangle" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" orient="auto"><path d="M0 0L10 5L0 10Z" fill="white" stroke="#425775"/></marker></defs>
+<rect width="1000" height="510" fill="#f8fafc"/>
+<path d="M 284,130 L 384,130" class="edge arrow" marker-end="url(#c4-code-arrow)"/>
+<path d="M 708,112 L 620,112" class="edge implements" marker-end="url(#c4-code-triangle)"/>
+<path d="M 708,348 L 680,348 Q 672,348 672,340 L 672,156 Q 672,148 664,148 L 620,148" class="edge implements" marker-end="url(#c4-code-triangle)"/>
+<path d="M 486,182 L 486,320" class="edge dependency" marker-end="url(#c4-code-arrow)"/>
+<rect x="314.0" y="105" width="40" height="18" rx="2" class="mask"/>
+<text x="334" y="118" class="arrow-label" text-anchor="middle">USES</text>
+<rect x="499.5" y="251" width="103" height="18" rx="2" class="mask"/>
+<text x="551" y="264" class="arrow-label" text-anchor="middle">SESSION FRAME</text>
+<rect x="36" y="96" width="248" height="144" rx="6" class="box"/>
+<text x="160.0" y="112" class="tag" text-anchor="middle">CLASS</text>
+<text x="160.0" y="133" class="name" text-anchor="middle">CaptureCoordinator</text>
+<path d="M 36,142 h 248" class="rule"/>
+<text x="48" y="160" class="code" text-anchor="start">- active: SessionId?</text>
+<path d="M 36,171 h 248" class="rule"/>
+<text x="48" y="189" class="code" text-anchor="start">+ start(request): SessionId</text>
+<text x="48" y="208" class="code" text-anchor="start">+ confirm(id, selection)</text>
+<text x="48" y="227" class="code" text-anchor="start">+ cancel(id)</text>
+<rect x="384" y="88" width="236" height="94" rx="6" class="box"/>
+<text x="502.0" y="104" class="tag" text-anchor="middle">«INTERFACE»</text>
+<text x="502.0" y="125" class="name" text-anchor="middle">ICaptureBackend</text>
+<path d="M 384,134 h 236" class="rule"/>
+<text x="396" y="152" class="code" text-anchor="start">+ probe(target, policy)</text>
+<text x="396" y="171" class="code" text-anchor="start">+ begin(target, policy, token)</text>
+<rect x="708" y="60" width="252" height="125" rx="6" class="box"/>
+<text x="834.0" y="76" class="tag" text-anchor="middle">CLASS</text>
+<text x="834.0" y="97" class="name" text-anchor="middle">WgcBackend</text>
+<path d="M 708,106 h 252" class="rule"/>
+<text x="720" y="124" class="code" text-anchor="start">- deviceGeneration</text>
+<path d="M 708,135 h 252" class="rule"/>
+<text x="720" y="153" class="code" text-anchor="start">+ probe(target, policy)</text>
+<text x="720" y="172" class="code" text-anchor="start">+ begin(target, policy, token)</text>
+<rect x="708" y="296" width="252" height="94" rx="6" class="box"/>
+<text x="834.0" y="312" class="tag" text-anchor="middle">CLASS</text>
+<text x="834.0" y="333" class="name" text-anchor="middle">DxgiMonitorBackend</text>
+<path d="M 708,342 h 252" class="rule"/>
+<text x="720" y="360" class="code" text-anchor="start">+ probe(target, policy)</text>
+<text x="720" y="379" class="code" text-anchor="start">+ begin(target, policy, token)</text>
+<rect x="384" y="320" width="236" height="144" rx="6" class="box"/>
+<text x="502.0" y="336" class="tag" text-anchor="middle">CLASS</text>
+<text x="502.0" y="357" class="name" text-anchor="middle">FrameLease</text>
+<path d="M 384,366 h 236" class="rule"/>
+<text x="396" y="384" class="code" text-anchor="start">+ dimensions: SizePx</text>
+<text x="396" y="403" class="code" text-anchor="start">+ timestamp: QpcTicks</text>
+<text x="396" y="422" class="code" text-anchor="start">+ format: PixelFormat</text>
+<path d="M 384,433 h 236" class="rule"/>
+<text x="396" y="451" class="code" text-anchor="start">+ close()</text>
+</svg></div><figcaption>หัวสามเหลี่ยมโปร่งแสดง interface realization · เส้นประลูกศรแสดง dependency ผ่าน session handle</figcaption></figure></section>
+<section id="c4-deploy"><h2>C4 · Deployment</h2><p>A per-user MSIX places one process in the interactive Windows session.</p><p lang='th'>Signed MSIX ติดตั้ง Shotwin บน Windows 11 ใน interactive user session; executable ใช้ LocalState และ Windows graphics APIs</p><figure><div class="diagram" tabindex="0" aria-label="C4 · Deployment"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="c4-deploy-title c4-deploy-desc" viewBox="0 0 1000 372" style="min-width:1000px">
+<title id="c4-deploy-title">C4 · Deployment</title><desc id="c4-deploy-desc">Signed MSIX ติดตั้ง Shotwin บน Windows 11 ใน interactive user session; executable ใช้ LocalState และ Windows graphics APIs</desc>
+<defs><marker id="c4-deploy-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#425775"/></marker><marker id="c4-deploy-triangle" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" orient="auto"><path d="M0 0L10 5L0 10Z" fill="white" stroke="#425775"/></marker></defs>
+<rect width="1000" height="372" fill="#f8fafc"/>
+<rect x="32" y="24" width="936" height="328" rx="6" class="boundary"/>
+<text x="46" y="44" class="tag" text-anchor="start">WINDOWS 11 DEVICE · X64</text>
+<rect x="56" y="64" width="892" height="256" rx="6" class="boundary"/>
+<text x="70" y="84" class="tag" text-anchor="start">INTERACTIVE USER SESSION · STANDARD USER</text>
+<path d="M 332,150 L 444,150" class="edge arrow" marker-end="url(#c4-deploy-arrow)"/>
+<path d="M 332,216 L 512,216 Q 520,216 520,224 L 520,238 Q 520,246 528,246 L 688,246" class="edge arrow" marker-end="url(#c4-deploy-arrow)"/>
+<rect x="357.5" y="125" width="61" height="18" rx="2" class="mask"/>
+<text x="388" y="138" class="arrow-label" text-anchor="middle">FILE IO</text>
+<rect x="579.0" y="221" width="54" height="18" rx="2" class="mask"/>
+<text x="606" y="234" class="arrow-label" text-anchor="middle">OS API</text>
+<rect x="88" y="136" width="244" height="104" rx="6" class="focus"/>
+<text x="102" y="156" class="tag" text-anchor="start">PROCESS · ONE INSTANCE</text>
+<text x="102" y="180" class="name" text-anchor="start">Shotwin.exe</text>
+<text x="102" y="202" class="sub" text-anchor="start">Signed per-user MSIX</text>
+<text x="102" y="218" class="sub" text-anchor="start">UI STA + workers</text>
+<rect x="444" y="100" width="212" height="88" rx="6" class="box"/>
+<text x="458" y="120" class="tag" text-anchor="start">PACKAGE DATA</text>
+<text x="458" y="144" class="name" text-anchor="start">LocalState</text>
+<text x="458" y="166" class="sub" text-anchor="start">Per-user settings / spool</text>
+<rect x="688" y="202" width="216" height="88" rx="6" class="external"/>
+<text x="702" y="222" class="tag" text-anchor="start">OS PLATFORM</text>
+<text x="702" y="246" class="name" text-anchor="start">Windows graphics</text>
+<text x="702" y="268" class="sub" text-anchor="start">DWM · WGC · D3D11</text>
+</svg></div><figcaption>ขอบนอกคือเครื่อง Windows · ขอบในคือ interactive session · MSIX ติดตั้งเป็นรายผู้ใช้</figcaption></figure></section>
+<section id="uml-document"><h2>UML · Editor document classes</h2><p>Commands create new immutable document snapshots while sharing the underlying image.</p><p lang='th'>Revision history อ้าง immutable snapshot ซึ่งใช้ image asset ร่วมกัน; commands สร้าง snapshot ใหม่; export อ่าน captured revision</p><figure><div class="diagram" tabindex="0" aria-label="UML · Editor document classes"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="uml-document-title uml-document-desc" viewBox="0 0 1000 484" style="min-width:1000px">
+<title id="uml-document-title">UML · Editor document classes</title><desc id="uml-document-desc">Revision history อ้าง immutable snapshot ซึ่งใช้ image asset ร่วมกัน; commands สร้าง snapshot ใหม่; export อ่าน captured revision</desc>
+<defs><marker id="uml-document-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#425775"/></marker><marker id="uml-document-triangle" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" orient="auto"><path d="M0 0L10 5L0 10Z" fill="white" stroke="#425775"/></marker></defs>
+<rect width="1000" height="484" fill="#f8fafc"/>
+<path d="M 280,135 L 358,135" class="edge arrow" marker-end="url(#uml-document-arrow)"/>
+<path d="M 646,126 L 740,126" class="edge arrow" marker-end="url(#uml-document-arrow)"/>
+<path d="M 156,204 L 156,322" class="edge dependency" marker-end="url(#uml-document-arrow)"/>
+<path d="M 480,322 L 480,192" class="edge dependency" marker-end="url(#uml-document-arrow)"/>
+<rect x="298.0" y="110" width="40" height="18" rx="2" class="mask"/>
+<text x="318" y="123" class="arrow-label" text-anchor="middle">0..N</text>
+<rect x="661.5" y="101" width="61" height="18" rx="2" class="mask"/>
+<text x="692" y="114" class="arrow-label" text-anchor="middle">1 ASSET</text>
+<rect x="165.5" y="261" width="61" height="18" rx="2" class="mask"/>
+<text x="196" y="274" class="arrow-label" text-anchor="middle">APPLIES</text>
+<rect x="493.5" y="252" width="47" height="18" rx="2" class="mask"/>
+<text x="517" y="265" class="arrow-label" text-anchor="middle">READS</text>
+<rect x="32" y="60" width="248" height="144" rx="6" class="box"/>
+<text x="156.0" y="76" class="tag" text-anchor="middle">CLASS</text>
+<text x="156.0" y="97" class="name" text-anchor="middle">DocumentHistory</text>
+<path d="M 32,106 h 248" class="rule"/>
+<text x="44" y="124" class="code" text-anchor="start">- cursor: int</text>
+<text x="44" y="143" class="code" text-anchor="start">- nextRevision: uint64</text>
+<path d="M 32,154 h 248" class="rule"/>
+<text x="44" y="172" class="code" text-anchor="start">+ commit(EditCommand)</text>
+<text x="44" y="191" class="code" text-anchor="start">+ undo() / redo()</text>
+<rect x="358" y="60" width="288" height="132" rx="6" class="box"/>
+<text x="502.0" y="76" class="tag" text-anchor="middle">«IMMUTABLE»</text>
+<text x="502.0" y="97" class="name" text-anchor="middle">DocumentSnapshot</text>
+<path d="M 358,106 h 288" class="rule"/>
+<text x="370" y="124" class="code" text-anchor="start">+ revision: uint64</text>
+<text x="370" y="143" class="code" text-anchor="start">+ cropRect: RectPx</text>
+<text x="370" y="162" class="code" text-anchor="start">+ rasterOps / annotations</text>
+<text x="370" y="181" class="code" text-anchor="start">+ presentation: Style</text>
+<rect x="740" y="72" width="228" height="113" rx="6" class="box"/>
+<text x="854.0" y="88" class="tag" text-anchor="middle">«IMMUTABLE»</text>
+<text x="854.0" y="109" class="name" text-anchor="middle">ImageAsset</text>
+<path d="M 740,118 h 228" class="rule"/>
+<text x="752" y="136" class="code" text-anchor="start">+ size: SizePx</text>
+<text x="752" y="155" class="code" text-anchor="start">+ colorProfile: sRGB</text>
+<text x="752" y="174" class="code" text-anchor="start">+ tiles: TileRef[]</text>
+<rect x="32" y="322" width="248" height="75" rx="6" class="box"/>
+<text x="156.0" y="338" class="tag" text-anchor="middle">«INTERFACE»</text>
+<text x="156.0" y="359" class="name" text-anchor="middle">EditCommand</text>
+<path d="M 32,368 h 248" class="rule"/>
+<text x="44" y="386" class="code" text-anchor="start">+ apply(snapshot): snapshot</text>
+<rect x="358" y="322" width="288" height="94" rx="6" class="box"/>
+<text x="502.0" y="338" class="tag" text-anchor="middle">«VALUE»</text>
+<text x="502.0" y="359" class="name" text-anchor="middle">ExportRequest</text>
+<path d="M 358,368 h 288" class="rule"/>
+<text x="370" y="386" class="code" text-anchor="start">+ format: PNG | JPEG</text>
+<text x="370" y="405" class="code" text-anchor="start">+ intent: Save | Copy | Pin</text>
+</svg></div><figcaption>ความสัมพันธ์ 0..N คือชุด revisions · ImageAsset ใช้ร่วมระหว่าง snapshots · ลูกศรเส้นประคือ dependency</figcaption></figure></section>
+<section id="uml-capture"><h2>UML · Capture dispatch sequence</h2><p>Each global shortcut takes a separate capture path.</p><p lang='th'>คีย์ลัดสี่โหมดถูก dispatch แยกกัน โดย Region ให้ลากกรอบบนเดสก์ท็อปก่อนจับภาพ</p><figure><div class="diagram" tabindex="0" aria-label="UML · Capture dispatch sequence"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="uml-capture-title uml-capture-desc" viewBox="0 0 1000 652" style="min-width:1000px">
+<title id="uml-capture-title">UML · Capture dispatch sequence</title><desc id="uml-capture-desc">คีย์ลัดสี่โหมดถูก dispatch แยกกัน โดย Region ให้ลากกรอบบนเดสก์ท็อปก่อนจับภาพ</desc>
+<defs><marker id="uml-capture-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#425775"/></marker><marker id="uml-capture-triangle" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" orient="auto"><path d="M0 0L10 5L0 10Z" fill="white" stroke="#425775"/></marker></defs>
+<rect width="1000" height="652" fill="#f8fafc"/>
+<path d="M 100,74 V 624" class="lifeline"/>
+<path d="M 300,74 V 624" class="lifeline"/>
+<path d="M 500,74 V 624" class="lifeline"/>
+<path d="M 700,74 V 624" class="lifeline"/>
+<path d="M 900,74 V 624" class="lifeline"/>
+<rect x="12" y="168" width="976" height="416" rx="0" class="fragment"/>
+<rect x="20" y="172" width="100" height="18" rx="2" class="mask"/>
+<text x="24" y="185" class="tag" text-anchor="start">ALT  REGION</text>
+<path d="M 12,326 H 988" class="lifeline"/>
+<rect x="20" y="330" width="108" height="18" rx="2" class="mask"/>
+<text x="24" y="343" class="tag" text-anchor="start">ELSE  WINDOW</text>
+<path d="M 12,422 H 988" class="lifeline"/>
+<rect x="20" y="426" width="108" height="18" rx="2" class="mask"/>
+<text x="24" y="439" class="tag" text-anchor="start">ELSE  SCREEN</text>
+<path d="M 12,484 H 988" class="lifeline"/>
+<rect x="20" y="488" width="172" height="18" rx="2" class="mask"/>
+<text x="24" y="501" class="tag" text-anchor="start">ELSE  SCROLLING AREA</text>
+<path d="M 100,108 L 300,108" class="edge arrow" marker-end="url(#uml-capture-arrow)"/>
+<path d="M 300,146 L 500,146" class="edge arrow" marker-end="url(#uml-capture-arrow)"/>
+<path d="M 500,206 L 300,206" class="edge arrow" marker-end="url(#uml-capture-arrow)"/>
+<path d="M 300,240 L 500,240" class="edge dependency" marker-end="url(#uml-capture-arrow)"/>
+<path d="M 500,274 L 700,274" class="edge arrow" marker-end="url(#uml-capture-arrow)"/>
+<path d="M 700,306 L 500,306" class="edge arrow" marker-end="url(#uml-capture-arrow)"/>
+<path d="M 300,368 L 500,368" class="edge arrow" marker-end="url(#uml-capture-arrow)"/>
+<path d="M 500,402 L 700,402" class="edge arrow" marker-end="url(#uml-capture-arrow)"/>
+<path d="M 500,464 L 700,464" class="edge arrow" marker-end="url(#uml-capture-arrow)"/>
+<path d="M 300,526 L 500,526" class="edge arrow" marker-end="url(#uml-capture-arrow)"/>
+<path d="M 500,560 L 900,560" class="edge arrow" marker-end="url(#uml-capture-arrow)"/>
+<path d="M 500,616 L 300,616" class="edge dependency" marker-end="url(#uml-capture-arrow)"/>
+<rect x="162.5" y="84" width="75" height="18" rx="2" class="mask"/>
+<text x="200.0" y="97" class="arrow-label" text-anchor="middle">WM_HOTKEY</text>
+<rect x="355.5" y="122" width="89" height="18" rx="2" class="mask"/>
+<text x="400.0" y="135" class="arrow-label" text-anchor="middle">START(MODE)</text>
+<rect x='352' y='182' width='96' height='18' rx='2' class='mask'/><text x='400' y='195' class='arrow-label' text-anchor='middle'>SHOW OVERLAY</text>
+<rect x='352' y='216' width='96' height='18' rx='2' class='mask'/><text x='400' y='229' class='arrow-label' text-anchor='middle'>CONFIRM RECT</text>
+<rect x='552' y='250' width='96' height='18' rx='2' class='mask'/><text x='600' y='263' class='arrow-label' text-anchor='middle'>CAPTURE AREA</text>
+<rect x='555.5' y='282' width='89' height='18' rx='2' class='mask'/><text x='600' y='295' class='arrow-label' text-anchor='middle'>OWNED FRAME</text>
+<rect x="352.0" y="344" width="96" height="18" rx="2" class="mask"/>
+<text x="400.0" y="357" class="arrow-label" text-anchor="middle">CONFIRM HWND</text>
+<rect x="552.0" y="378" width="96" height="18" rx="2" class="mask"/>
+<text x="600.0" y="391" class="arrow-label" text-anchor="middle">CAPTURE HWND</text>
+<rect x="541.5" y="440" width="117" height="18" rx="2" class="mask"/>
+<text x="600.0" y="453" class="arrow-label" text-anchor="middle">CAPTURE DISPLAY</text>
+<rect x="355.5" y="502" width="89" height="18" rx="2" class="mask"/>
+<text x="400.0" y="515" class="arrow-label" text-anchor="middle">CONFIRM ROI</text>
+<rect x="652.0" y="536" width="96" height="18" rx="2" class="mask"/>
+<text x="700.0" y="549" class="arrow-label" text-anchor="middle">START MANUAL</text>
+<rect x="345.0" y="592" width="110" height="18" rx="2" class="mask"/>
+<text x="400.0" y="605" class="arrow-label" text-anchor="middle">DELIVER RESULT</text>
+<rect x="22" y="22" width="156" height="52" rx="6" class="box"/>
+<text x="100" y="54" class="name" text-anchor="middle">Windows</text>
+<rect x="222" y="22" width="156" height="52" rx="6" class="box"/>
+<text x="300" y="54" class="name" text-anchor="middle">Shell</text>
+<rect x="422" y="22" width="156" height="52" rx="6" class="box"/>
+<text x="500" y="54" class="name" text-anchor="middle">Coordinator</text>
+<rect x="622" y="22" width="156" height="52" rx="6" class="box"/>
+<text x="700" y="54" class="name" text-anchor="middle">WGC / DXGI</text>
+<rect x="822" y="22" width="156" height="52" rx="6" class="box"/>
+<text x="900" y="54" class="name" text-anchor="middle">ScrollSession</text>
+</svg></div><figcaption>แผนภาพอ้างอิง baseline · UX ปัจจุบันเปิด overlay ให้เลือก Region หรือ Window บนเดสก์ท็อปก่อน capture · Screen จับทันที · Scrolling Area เริ่ม Manual</figcaption></figure></section>
+<section id="uml-export"><h2>UML · Export sequence</h2><p>The editor freezes a revision and publishes flattened output.</p><p lang='th'>Editor freeze snapshot ตาม revision; renderer apply final redaction; sink จึง publish flattened payload</p><figure><div class="diagram" tabindex="0" aria-label="UML · Export sequence"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="uml-export-title uml-export-desc" viewBox="0 0 1000 520" style="min-width:1000px">
+<title id="uml-export-title">UML · Export sequence</title><desc id="uml-export-desc">Editor freeze snapshot ตาม revision; renderer apply final redaction; sink จึง publish flattened payload</desc>
+<defs><marker id="uml-export-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#425775"/></marker><marker id="uml-export-triangle" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" orient="auto"><path d="M0 0L10 5L0 10Z" fill="white" stroke="#425775"/></marker></defs>
+<rect width="1000" height="520" fill="#f8fafc"/>
+<path d="M 100,74 V 492" class="lifeline"/>
+<path d="M 300,74 V 492" class="lifeline"/>
+<path d="M 500,74 V 492" class="lifeline"/>
+<path d="M 700,74 V 492" class="lifeline"/>
+<path d="M 900,74 V 492" class="lifeline"/>
+<rect x="12" y="278" width="976" height="218" rx="0" class="fragment"/>
+<rect x="20" y="282" width="156" height="18" rx="2" class="mask"/>
+<text x="24" y="295" class="tag" text-anchor="start">ALT  PAYLOAD READY</text>
+<path d="M 12,434 H 988" class="lifeline"/>
+<rect x="20" y="438" width="268" height="18" rx="2" class="mask"/>
+<text x="24" y="451" class="tag" text-anchor="start">ELSE  RENDER FAILED OR CANCELLED</text>
+<path d="M 100,114 L 300,114" class="edge arrow" marker-end="url(#uml-export-arrow)"/>
+<path d="M 300,156 L 500,156" class="edge arrow" marker-end="url(#uml-export-arrow)"/>
+<path d="M 500,198 L 700,198" class="edge arrow" marker-end="url(#uml-export-arrow)"/>
+<path d="M 300,240 L 500,240" class="edge dependency" marker-end="url(#uml-export-arrow)"/>
+<path d="M 500,320 L 900,320" class="edge arrow" marker-end="url(#uml-export-arrow)"/>
+<path d="M 900,360 L 500,360" class="edge dependency" marker-end="url(#uml-export-arrow)"/>
+<path d="M 500,400 L 300,400" class="edge dependency" marker-end="url(#uml-export-arrow)"/>
+<path d="M 500,474 L 300,474" class="edge dependency" marker-end="url(#uml-export-arrow)"/>
+<rect x="134.5" y="90" width="131" height="18" rx="2" class="mask"/>
+<text x="200.0" y="103" class="arrow-label" text-anchor="middle">COPY / SAVE / PIN</text>
+<rect x="341.5" y="132" width="117" height="18" rx="2" class="mask"/>
+<text x="400.0" y="145" class="arrow-label" text-anchor="middle">FREEZE REVISION</text>
+<rect x="538.0" y="174" width="124" height="18" rx="2" class="mask"/>
+<text x="600.0" y="187" class="arrow-label" text-anchor="middle">FLATTEN + ENCODE</text>
+<rect x='352' y='216' width='96' height='18' rx='2' class='mask'/><text x='400' y='229' class='arrow-label' text-anchor='middle'>CONFIRM RECT</text>
+<rect x="669.5" y="296" width="61" height="18" rx="2" class="mask"/>
+<text x="700.0" y="309" class="arrow-label" text-anchor="middle">PUBLISH</text>
+<rect x="673.0" y="336" width="54" height="18" rx="2" class="mask"/>
+<text x="700.0" y="349" class="arrow-label" text-anchor="middle">RESULT</text>
+<rect x="348.5" y="376" width="103" height="18" rx="2" class="mask"/>
+<text x="400.0" y="389" class="arrow-label" text-anchor="middle">REPORT STATUS</text>
+<rect x="345.0" y="450" width="110" height="18" rx="2" class="mask"/>
+<text x="400.0" y="463" class="arrow-label" text-anchor="middle">REPORT FAILURE</text>
+<rect x="22" y="22" width="156" height="52" rx="6" class="box"/>
+<text x="100" y="54" class="name" text-anchor="middle">User</text>
+<rect x="222" y="22" width="156" height="52" rx="6" class="box"/>
+<text x="300" y="54" class="name" text-anchor="middle">Editor</text>
+<rect x="422" y="22" width="156" height="52" rx="6" class="box"/>
+<text x="500" y="54" class="name" text-anchor="middle">Output</text>
+<rect x="622" y="22" width="156" height="52" rx="6" class="box"/>
+<text x="700" y="54" class="name" text-anchor="middle">Renderer / WIC</text>
+<rect x="822" y="22" width="156" height="52" rx="6" class="box"/>
+<text x="900" y="54" class="name" text-anchor="middle">OS / Pin</text>
+</svg></div><figcaption>Payload ส่งออกเป็น flattened image · Copy อาจคืน partial result · Save สำเร็จเมื่อ publish แล้ว</figcaption></figure></section>
+<section id="uml-capture-state"><h2>UML · Capture session state</h2><p>The capture session tracks preparation, selection, acquisition and terminal outcomes.</p><p lang='th'>Capture session แยก selection, frame acquisition และ terminal outcome พร้อม transition เมื่อยกเลิกหรือ topology เปลี่ยน</p><figure><div class="diagram" tabindex="0" aria-label="UML · Capture session state"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="uml-capture-state-title uml-capture-state-desc" viewBox="0 0 1000 428" style="min-width:1000px">
+<title id="uml-capture-state-title">UML · Capture session state</title><desc id="uml-capture-state-desc">Capture session แยก selection, frame acquisition และ terminal outcome พร้อม transition เมื่อยกเลิกหรือ topology เปลี่ยน</desc>
+<defs><marker id="uml-capture-state-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#425775"/></marker><marker id="uml-capture-state-triangle" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" orient="auto"><path d="M0 0L10 5L0 10Z" fill="white" stroke="#425775"/></marker></defs>
+<rect width="1000" height="428" fill="#f8fafc"/>
+<path d="M 45,104 L 72,104" class="edge arrow" marker-end="url(#uml-capture-state-arrow)"/>
+<path d="M 232,104 L 356,104" class="edge arrow" marker-end="url(#uml-capture-state-arrow)"/>
+<path d="M 532,104 L 716,104" class="edge arrow" marker-end="url(#uml-capture-state-arrow)"/>
+<path d="M 152,64 L 152,50 Q 152,42 160,42 L 804,42 Q 812,42 812,50 L 812,64" class="edge arrow" marker-end="url(#uml-capture-state-arrow)"/>
+<path d="M 812,144 L 812,308" class="edge arrow" marker-end="url(#uml-capture-state-arrow)"/>
+<path d="M 152,144 L 152,340 Q 152,348 160,348 L 356,348" class="edge arrow" marker-end="url(#uml-capture-state-arrow)"/>
+<path d="M 444,144 L 444,308" class="edge arrow" marker-end="url(#uml-capture-state-arrow)"/>
+<path d="M 716,126 L 666,126 Q 658,126 658,134 L 658,354 Q 658,362 650,362 L 532,362" class="edge arrow" marker-end="url(#uml-capture-state-arrow)"/>
+<path d="M 908,348 L 936,348" class="edge arrow" marker-end="url(#uml-capture-state-arrow)"/>
+<path d="M 444,388 L 444,404 Q 444,412 452,412 L 936,412 Q 944,412 944,404 L 944,357" class="edge arrow" marker-end="url(#uml-capture-state-arrow)"/>
+<rect x="249.5" y="79" width="89" height="18" rx="2" class="mask"/>
+<text x="294" y="92" class="arrow-label" text-anchor="middle">TARGET PICK</text>
+<rect x="569.0" y="79" width="110" height="18" rx="2" class="mask"/>
+<text x="624" y="92" class="arrow-label" text-anchor="middle">CONFIRM TARGET</text>
+<rect x="438.5" y="18" width="103" height="18" rx="2" class="mask"/>
+<text x="490" y="31" class="arrow-label" text-anchor="middle">SCREEN DIRECT</text>
+<rect x="821.5" y="217" width="89" height="18" rx="2" class="mask"/>
+<text x="866" y="230" class="arrow-label" text-anchor="middle">ASSET READY</text>
+<rect x="200.5" y="323" width="103" height="18" rx="2" class="mask"/>
+<text x="252" y="336" class="arrow-label" text-anchor="middle">CANCEL / FAIL</text>
+<rect x="450.5" y="234" width="117" height="18" rx="2" class="mask"/>
+<text x="509" y="247" class="arrow-label" text-anchor="middle">CANCEL / CHANGE</text>
+<rect x="552.5" y="337" width="89" height="18" rx="2" class="mask"/>
+<text x="597" y="350" class="arrow-label" text-anchor="middle">STOP / FAIL</text>
+<circle cx="40" cy="104" r="5" class="dot"/>
+<rect x="72" y="64" width="160" height="80" rx="6" class="box"/>
+<text x="86" y="84" class="tag" text-anchor="start">STATE</text>
+<text x="86" y="108" class="name" text-anchor="start">Preparing</text>
+<text x="86" y="130" class="sub" text-anchor="start">Resolve / optional delay</text>
+<rect x="356" y="64" width="176" height="80" rx="6" class="box"/>
+<text x="370" y="84" class="tag" text-anchor="start">STATE</text>
+<text x="370" y="108" class="name" text-anchor="start">Selecting</text>
+<text x="370" y="130" class="sub" text-anchor="start">Region / window / ROI</text>
+<rect x="716" y="64" width="192" height="80" rx="6" class="focus"/>
+<text x="730" y="84" class="tag" text-anchor="start">STATE</text>
+<text x="730" y="108" class="name" text-anchor="start">Acquiring</text>
+<text x="730" y="130" class="sub" text-anchor="start">One-shot or live ROI</text>
+<rect x="716" y="308" width="192" height="80" rx="6" class="box"/>
+<text x="730" y="328" class="tag" text-anchor="start">TERMINAL</text>
+<text x="730" y="352" class="name" text-anchor="start">Completed</text>
+<text x="730" y="374" class="sub" text-anchor="start">Asset or partial</text>
+<rect x="356" y="308" width="176" height="80" rx="6" class="box"/>
+<text x="370" y="328" class="tag" text-anchor="start">TERMINAL</text>
+<text x="370" y="352" class="name" text-anchor="start">Stopped</text>
+<text x="370" y="374" class="sub" text-anchor="start">Cancelled / failed</text>
+<circle cx="944" cy="348" r="9" class="ring"/>
+<circle cx="944" cy="348" r="5" class="dot"/>
+</svg></div><figcaption>ทุก terminal path ยกเลิก callback ที่ล้าสมัยและคืน worker resources · Stage 0 ตรวจ retry และ cancellation</figcaption></figure></section>
+<section id="uml-stitch"><h2>UML · Scroll stitching activity</h2><p>The stitcher appends rows only after finding a valid overlap.</p><p lang='th'>ขั้นตอนตัดสินใจรับ overlap, append rows หรือคืน partial เมื่อ matching ไม่พอหรือถึง limit</p><figure><div class="diagram" tabindex="0" aria-label="UML · Scroll stitching activity"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="uml-stitch-title uml-stitch-desc" viewBox="0 0 1000 508" style="min-width:1000px">
+<title id="uml-stitch-title">UML · Scroll stitching activity</title><desc id="uml-stitch-desc">ขั้นตอนตัดสินใจรับ overlap, append rows หรือคืน partial เมื่อ matching ไม่พอหรือถึง limit</desc>
+<defs><marker id="uml-stitch-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#425775"/></marker><marker id="uml-stitch-triangle" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" orient="auto"><path d="M0 0L10 5L0 10Z" fill="white" stroke="#425775"/></marker></defs>
+<rect width="1000" height="508" fill="#f8fafc"/>
+<path d="M 464,39 L 464,60" class="edge arrow" marker-end="url(#uml-stitch-arrow)"/>
+<path d="M 464,136 L 464,166" class="edge arrow" marker-end="url(#uml-stitch-arrow)"/>
+<path d="M 464,254 L 464,294" class="edge arrow" marker-end="url(#uml-stitch-arrow)"/>
+<path d="M 565,210 L 684,210" class="edge arrow" marker-end="url(#uml-stitch-arrow)"/>
+<path d="M 364,332 L 292,332 Q 284,332 284,324 L 284,106 Q 284,98 292,98 L 364,98" class="edge arrow" marker-end="url(#uml-stitch-arrow)"/>
+<path d="M 564,350 L 684,350" class="edge arrow" marker-end="url(#uml-stitch-arrow)"/>
+<path d="M 802,254 L 802,324" class="edge arrow" marker-end="url(#uml-stitch-arrow)"/>
+<path d="M 920,210 L 942,210 Q 950,210 950,202 L 950,53 Q 950,45 942,45 L 502,45 Q 494,45 494,53 L 494,60" class="edge arrow" marker-end="url(#uml-stitch-arrow)"/>
+<path d="M 802,408 L 802,450" class="edge arrow" marker-end="url(#uml-stitch-arrow)"/>
+<rect x="478.0" y="265" width="54" height="18" rx="2" class="mask"/>
+<text x="505" y="278" class="arrow-label" text-anchor="middle">ACCEPT</text>
+<rect x="586.5" y="185" width="75" height="18" rx="2" class="mask"/>
+<text x="624" y="198" class="arrow-label" text-anchor="middle">AMBIGUOUS</text>
+<rect x="243.0" y="74" width="82" height="18" rx="2" class="mask"/>
+<text x="284" y="87" class="arrow-label" text-anchor="middle">NEXT FRAME</text>
+<rect x="579.5" y="325" width="89" height="18" rx="2" class="mask"/>
+<text x="624" y="338" class="arrow-label" text-anchor="middle">LIMIT / END</text>
+<rect x="812.0" y="274" width="54" height="18" rx="2" class="mask"/>
+<text x="839" y="287" class="arrow-label" text-anchor="middle">FINISH</text>
+<rect x="703.5" y="21" width="47" height="18" rx="2" class="mask"/>
+<text x="727" y="34" class="arrow-label" text-anchor="middle">RETRY</text>
+<circle cx="464" cy="34" r="5" class="dot"/>
+<rect x="364" y="60" width="200" height="76" rx="6" class="box"/>
+<text x="378" y="80" class="tag" text-anchor="start">ACTION</text>
+<text x="378" y="104" class="name" text-anchor="start">Sample + settle</text>
+<path d="M464,166 L565,210 L464,254 L363,210 Z" class="focus"/>
+<text x="464" y="216" class="name" text-anchor="middle">Valid overlap?</text>
+<rect x="364" y="294" width="200" height="76" rx="6" class="box"/>
+<text x="378" y="314" class="tag" text-anchor="start">ACTION</text>
+<text x="378" y="338" class="name" text-anchor="start">Append new rows</text>
+<rect x="684" y="170" width="236" height="84" rx="6" class="box"/>
+<text x="698" y="190" class="tag" text-anchor="start">ACTION</text>
+<text x="698" y="214" class="name" text-anchor="start">Pause / recover</text>
+<text x="698" y="236" class="sub" text-anchor="start">Manual overlap or finish</text>
+<rect x="684" y="324" width="236" height="84" rx="6" class="focus"/>
+<text x="698" y="344" class="tag" text-anchor="start">ACTION</text>
+<text x="698" y="368" class="name" text-anchor="start">Finalize accepted rows</text>
+<text x="698" y="390" class="sub" text-anchor="start">Complete or partial</text>
+<circle cx="802" cy="459" r="9" class="ring"/>
+<circle cx="802" cy="459" r="5" class="dot"/>
+</svg></div><figcaption>เก็บ baseline จากเฟรมแรก แล้วทดสอบ overlap และ stationary bands ก่อน append · Cancel ทิ้งงานและทำ cleanup ตาม LLD</figcaption></figure></section></main><footer>Shotwin · Design proposal · 28 พฤศจิกายน 2026</footer></body></html>

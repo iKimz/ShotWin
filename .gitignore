@@ -1,0 +1,23 @@
+/target/
+/.vs/
+/.idea/
+/.vscode/*.log
+*.user
+*.suo
+*.tmp
+*.bak
+*.log
+*.dmp
+Thumbs.db
+Desktop.ini
+*.msix
+*.appx
+*.pdb
+.env
+.env.*
+!.env.example
+
+# Local signing material
+*.pfx
+*.p12
+*.key
