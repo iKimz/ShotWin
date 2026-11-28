@@ -89,6 +89,7 @@ struct Shotwin {
     receiver: mpsc::Receiver<Event>,
     sender: mpsc::Sender<Event>,
     bindings: [Option<usize>; 3],
+    shortcuts_open: bool,
     editor_open: bool,
     quitting: bool,
     image: Option<RgbaImage>,
@@ -151,6 +152,7 @@ impl Shotwin {
             sender,
             receiver,
             bindings,
+            shortcuts_open: false,
             editor_open: false,
             quitting: false,
             image: None,
@@ -453,51 +455,77 @@ impl Shotwin {
 
     fn capture_controls(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         ui.horizontal_wrapped(|ui| {
-            for (index, (mode, name)) in ACTIONS.into_iter().enumerate() {
-                let shortcut = self.bindings[index].map_or_else(
-                    || "Shortcut unavailable".to_owned(),
-                    |key| format!("Ctrl+Shift+{}", KEYS[key].1),
-                );
-                let label = format!("{name}  ·  {shortcut}");
-                if ui.button(label).clicked() {
+            for (mode, name) in ACTIONS {
+                if ui.button(name).clicked() {
                     self.start(ctx, mode);
                     ui.close();
                 }
             }
-            ui.menu_button("Shortcuts", |ui| {
-                for (index, (_, name)) in ACTIONS.into_iter().enumerate() {
-                    let selected = self.settings.shortcuts[index];
-                    let active = self.bindings[index];
-                    ui.label(match active {
-                        Some(key) if key != selected => format!(
-                            "{name} · Ctrl+Shift+{} in use (preferred key busy)",
-                            KEYS[key].1
-                        ),
-                        None => format!("{name} · Unavailable"),
-                        _ => name.to_owned(),
-                    });
-                    let mut requested = None;
-                    egui::ComboBox::from_id_salt(("shortcut", index))
-                        .selected_text(format!("Ctrl+Shift+{}", KEYS[selected].1))
-                        .show_ui(ui, |ui| {
-                            for (key, (_, label)) in KEYS.into_iter().enumerate() {
-                                if ui
-                                    .selectable_label(
-                                        key == selected,
-                                        format!("Ctrl+Shift+{label}"),
-                                    )
-                                    .clicked()
-                                {
-                                    requested = Some(key);
-                                }
-                            }
-                        });
-                    if let Some(key) = requested {
-                        self.rebind(index, key);
-                    }
-                }
-            });
+            if ui.button("Shortcuts").clicked() {
+                self.shortcuts_open = true;
+            }
         });
+
+        if self.shortcuts_open {
+            let mut open = true;
+            let mut requested = None;
+            let shortcuts = self.settings.shortcuts;
+            let bindings = self.bindings;
+            let writable = self.settings_writable;
+            egui::Window::new("Capture shortcuts")
+                .open(&mut open)
+                .collapsible(false)
+                .resizable(false)
+                .show(ctx, |ui| {
+                    ui.label("Choose a Ctrl+Shift shortcut for each capture mode.");
+                    ui.label("If Windows reserves a key, Shotwin uses a fallback when available.");
+                    if !writable {
+                        ui.colored_label(
+                            egui::Color32::YELLOW,
+                            "Settings could not be loaded; shortcut changes are disabled.",
+                        );
+                    }
+                    ui.add_enabled_ui(writable, |ui| {
+                        for (index, (_, name)) in ACTIONS.into_iter().enumerate() {
+                            ui.horizontal(|ui| {
+                                ui.label(name);
+                                egui::ComboBox::from_id_salt(("shortcut", index))
+                                    .selected_text(format!(
+                                        "Ctrl+Shift+{}",
+                                        KEYS[shortcuts[index]].1
+                                    ))
+                                    .show_ui(ui, |ui| {
+                                        for (key, (_, label)) in KEYS.into_iter().enumerate() {
+                                            if ui
+                                                .selectable_label(
+                                                    key == shortcuts[index],
+                                                    format!("Ctrl+Shift+{label}"),
+                                                )
+                                                .clicked()
+                                            {
+                                                requested = Some((index, key));
+                                            }
+                                        }
+                                    });
+                            });
+                            let active = bindings[index];
+                            if active != Some(shortcuts[index]) {
+                                ui.small(match active {
+                                    Some(key) => format!(
+                                        "Currently active: Ctrl+Shift+{} (preferred key busy).",
+                                        KEYS[key].1
+                                    ),
+                                    None => "No shortcut is currently active for this mode.".into(),
+                                });
+                            }
+                        }
+                    });
+                });
+            self.shortcuts_open = open;
+            if let Some((index, key)) = requested {
+                self.rebind(index, key);
+            }
+        }
     }
 
     fn close_editor(&mut self) {
@@ -1070,16 +1098,9 @@ fn create_tray() -> Result<TrayIcon, Box<dyn std::error::Error>> {
     ] {
         menu.append(&MenuItem::with_id(id, label, true, None))?;
     }
-    let pixels = image::RgbaImage::from_fn(32, 32, |x, y| {
-        let outline = (5..27).contains(&x)
-            && (8..24).contains(&y)
-            && (!(8..24).contains(&x) || !(11..21).contains(&y));
-        if outline {
-            Rgba([255; 4])
-        } else {
-            Rgba([28, 85, 190, 255])
-        }
-    });
+    let pixels = image::load_from_memory(include_bytes!("../packaging/Assets/StoreLogo.png"))?
+        .resize_exact(32, 32, image::imageops::FilterType::Lanczos3)
+        .to_rgba8();
     Ok(TrayIconBuilder::new()
         .with_menu(Box::new(menu))
         .with_tooltip("Shotwin")
@@ -1087,9 +1108,21 @@ fn create_tray() -> Result<TrayIcon, Box<dyn std::error::Error>> {
         .build()?)
 }
 
+fn app_icon() -> egui::IconData {
+    let icon = image::load_from_memory(include_bytes!("../packaging/Assets/StoreLogo.png"))
+        .expect("Embedded Shotwin icon must be a valid PNG")
+        .to_rgba8();
+    egui::IconData {
+        width: icon.width(),
+        height: icon.height(),
+        rgba: icon.into_raw(),
+    }
+}
+
 fn main() {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
+            .with_icon(app_icon())
             .with_inner_size([1060., 740.])
             .with_min_inner_size([550., 440.]),
         ..Default::default()
