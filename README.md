@@ -20,7 +20,7 @@ Close the editor with **Back to Capture** or the title-bar **X** to return to Ca
 
 ## Build and package
 
-Shotwin is licensed under the [MIT License](LICENSE). Tag a release as `v*` to build a Windows x64 portable ZIP and SHA-256 checksum; see the [publishing guide](docs/publishing.md). The portable executable is unsigned.
+Shotwin is licensed under the [MIT License](LICENSE). Tag a release as `v*` to publish a standalone Windows x64 executable, its SHA-256 checksum, and a portable ZIP; see the [publishing guide](docs/publishing.md). The executable is unsigned.
 
 Use Windows 11 x64, Rust MSVC and the Visual Studio Desktop development with C++ workload. Use the Windows SDK for MSIX.
 
@@ -53,4 +53,4 @@ Shotwin เป็นโปรแกรมจับและแก้ภาพแ
 
 กด **Back to Capture** หรือปุ่ม **X** จาก Editor เพื่อกลับหน้า Capture กด **Resume editing** เพื่อเปิดภาพล่าสุดและประวัติ undo ขณะที่โปรแกรมยังทำงาน เมื่อจับภาพใหม่สำเร็จจึงแทนที่ภาพเดิม ปิดจากหน้า Capture หรือเลือก **Exit** ใน tray เพื่อออกจากโปรแกรม
 
-Shotwin ใช้ MIT License ดู [LICENSE](LICENSE) เมื่อสร้าง tag รูปแบบ `v*` workflow จะ build portable ZIP สำหรับ Windows x64 พร้อม SHA-256 checksum โดย executable ยังไม่เซ็น ดู [คู่มือเผยแพร่](docs/publishing.md) ใช้คำสั่ง Build และ MSIX ในส่วนภาษาอังกฤษ รายละเอียดการเซ็นและการตรวจสอบอยู่ใน [คู่มือพัฒนา](docs/development.md) · [แบบสถาปัตยกรรมเดิม](docs/design.md) · [แบบ Low-Level เดิม](docs/low-level-design.md) · [แผนภาพเดิม](docs/diagrams.html)
+Shotwin ใช้ MIT License ดู [LICENSE](LICENSE) เมื่อสร้าง tag รูปแบบ `v*` workflow จะเผยแพร่ executable Windows x64 แยกไฟล์ พร้อม SHA-256 checksum และ portable ZIP โดย executable ยังไม่เซ็น ดู [คู่มือเผยแพร่](docs/publishing.md) ใช้คำสั่ง Build และ MSIX ในส่วนภาษาอังกฤษ รายละเอียดการเซ็นและการตรวจสอบอยู่ใน [คู่มือพัฒนา](docs/development.md) · [แบบสถาปัตยกรรมเดิม](docs/design.md) · [แบบ Low-Level เดิม](docs/low-level-design.md) · [แผนภาพเดิม](docs/diagrams.html)

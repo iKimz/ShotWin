@@ -36,6 +36,11 @@ jobs:
           New-Item -ItemType Directory -Path $dist | Out-Null
           Copy-Item 'target/x86_64-pc-windows-msvc/release/shotwin.exe' $dist
           Copy-Item 'README.md', 'LICENSE' $dist
+          $executable = Join-Path $env:RUNNER_TEMP "Shotwin-$env:RELEASE_TAG-windows-x64.exe"
+          Copy-Item (Join-Path $dist 'shotwin.exe') $executable
+          $executableHash = (Get-FileHash -LiteralPath $executable -Algorithm SHA256).Hash.ToLowerInvariant()
+          $executableChecksum = "$executable.sha256"
+          [System.IO.File]::WriteAllText($executableChecksum, "$executableHash  $(Split-Path -Leaf $executable)`n", [System.Text.UTF8Encoding]::new($false))
           $archive = "$dist.zip"
           Compress-Archive -Path (Join-Path $dist '*') -DestinationPath $archive
           $hash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -43,6 +48,8 @@ jobs:
           [System.IO.File]::WriteAllText($checksum, "$hash  $(Split-Path -Leaf $archive)`n", [System.Text.UTF8Encoding]::new($false))
           "RELEASE_ARCHIVE=$archive" >> $env:GITHUB_ENV
           "RELEASE_CHECKSUM=$checksum" >> $env:GITHUB_ENV
+          "RELEASE_EXECUTABLE=$executable" >> $env:GITHUB_ENV
+          "RELEASE_EXECUTABLE_CHECKSUM=$executableChecksum" >> $env:GITHUB_ENV
 
       - name: Publish GitHub Release
         env:
@@ -50,8 +57,9 @@ jobs:
           RELEASE_TAG: ${{ github.ref_name }}
         shell: pwsh
         run: |
-          gh release create $env:RELEASE_TAG $env:RELEASE_ARCHIVE $env:RELEASE_CHECKSUM `
-            --repo $env:GITHUB_REPOSITORY `
+          gh release create "$env:RELEASE_TAG" "$env:RELEASE_EXECUTABLE" "$env:RELEASE_EXECUTABLE_CHECKSUM" "$env:RELEASE_ARCHIVE" "$env:RELEASE_CHECKSUM" `
+            --repo "$env:GITHUB_REPOSITORY" `
             --title "Shotwin $env:RELEASE_TAG" `
             --generate-notes `
             --verify-tag
+          if ($LASTEXITCODE -ne 0) { throw 'GitHub Release creation failed.' }
