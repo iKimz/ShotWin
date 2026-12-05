@@ -7,6 +7,7 @@ pub struct Settings {
     pub version: u32,
     #[serde(deserialize_with = "capture_shortcuts")]
     pub shortcuts: [usize; 3],
+    pub repeat: usize,
     pub language: String,
 }
 
@@ -15,6 +16,7 @@ impl Default for Settings {
         Self {
             version: 1,
             shortcuts: [3, 4, 5],
+            repeat: 7,
             language: String::new(),
         }
     }
@@ -42,6 +44,11 @@ fn file() -> io::Result<PathBuf> {
 }
 
 impl Settings {
+    pub fn keys(&self) -> [usize; 4] {
+        let [screen, region, window] = self.shortcuts;
+        [screen, region, window, self.repeat]
+    }
+
     pub fn load() -> io::Result<Self> {
         let bytes = match std::fs::read(file()?) {
             Ok(bytes) => bytes,
@@ -49,7 +56,7 @@ impl Settings {
             Err(error) => return Err(error),
         };
         let settings: Self = serde_json::from_slice(&bytes)?;
-        if settings.version != 1 || settings.shortcuts.iter().any(|&index| index >= 22) {
+        if settings.version != 1 || settings.keys().iter().any(|&index| index >= 22) {
             return Err(io::Error::other(
                 "Unsupported Shotwin settings. Existing settings were preserved.",
             ));

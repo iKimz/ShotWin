@@ -6,6 +6,7 @@ rust-version = "1.95"
 publish = false
 
 [dependencies]
+arboard = "3"
 eframe = { version = "0.37", default-features = false, features = ["accesskit", "clipboard", "default_fonts", "glow"] }
 global-hotkey = "0.10"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }

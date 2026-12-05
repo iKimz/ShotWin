@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod annotations;
 mod capture;
 mod editor;
 mod editor_ui;
@@ -32,12 +33,14 @@ enum Mode {
     Screen,
     Region,
     Window,
+    Repeat,
 }
 
-const ACTIONS: [(Mode, &str); 3] = [
+const ACTIONS: [(Mode, &str); 4] = [
     (Mode::Screen, "Screen"),
     (Mode::Region, "Region"),
     (Mode::Window, "Window"),
+    (Mode::Repeat, "Repeat region"),
 ];
 
 const KEYS: [(Code, &str); 22] = [
@@ -71,7 +74,7 @@ fn hotkey(key: usize) -> HotKey {
 enum Event {
     Hotkey(u32),
     Tray(String),
-    Capture(CaptureResult<Option<RgbaImage>>),
+    Capture(CaptureResult<Option<(RgbaImage, Option<capture::DesktopRect>)>>),
     Recognition(u64, CaptureResult<Recognition>),
     Output(CaptureResult<String>),
 }
@@ -88,13 +91,19 @@ struct Shotwin {
     _tray: Option<TrayIcon>,
     receiver: mpsc::Receiver<Event>,
     sender: mpsc::Sender<Event>,
-    bindings: [Option<usize>; 3],
+    bindings: [Option<usize>; 4],
+    last_region: Option<capture::DesktopRect>,
+    recent: std::collections::VecDeque<RgbaImage>,
+    layers: annotations::Layers,
+    selected: Option<usize>,
+    draft: Option<annotations::Mark>,
+    resize: Option<(u32, u32)>,
     shortcuts_open: bool,
     editor_open: bool,
     quitting: bool,
     image: Option<RgbaImage>,
     texture: Option<TextureHandle>,
-    history: History,
+    history: History<(RgbaImage, annotations::Layers)>,
     revision: u64,
     tool: Tool,
     color: egui::Color32,
@@ -117,7 +126,7 @@ struct Shotwin {
 impl Shotwin {
     fn new(sender: mpsc::Sender<Event>, receiver: mpsc::Receiver<Event>) -> Self {
         let manager = GlobalHotKeyManager::new().ok();
-        let mut bindings = [None; 3];
+        let mut bindings = [None; 4];
         let loaded = settings::Settings::load();
         let settings_writable = loaded.is_ok();
         let status = loaded.as_ref().err().map_or_else(
@@ -126,7 +135,7 @@ impl Shotwin {
         );
         let settings = loaded.unwrap_or_default();
         if let Some(manager) = &manager {
-            for (index, &key) in settings.shortcuts.iter().enumerate() {
+            for (index, &key) in settings.keys().iter().enumerate() {
                 if !bindings.contains(&Some(key)) && manager.register(hotkey(key)).is_ok() {
                     bindings[index] = Some(key);
                 }
@@ -137,7 +146,7 @@ impl Shotwin {
                     bindings[index] = std::iter::once(preferred_fallback)
                         .chain(10..KEYS.len())
                         .filter(|key| {
-                            !settings.shortcuts.contains(key) && !bindings.contains(&Some(*key))
+                            !settings.keys().contains(key) && !bindings.contains(&Some(*key))
                         })
                         .find(|&key| manager.register(hotkey(key)).is_ok());
                 }
@@ -152,6 +161,12 @@ impl Shotwin {
             sender,
             receiver,
             bindings,
+            last_region: None,
+            recent: Default::default(),
+            layers: Default::default(),
+            selected: None,
+            draft: None,
+            resize: None,
             shortcuts_open: false,
             editor_open: false,
             quitting: false,
@@ -182,6 +197,11 @@ impl Shotwin {
         if self.capturing {
             return;
         }
+        let last_region = self.last_region;
+        if mode == Mode::Repeat && last_region.is_none() {
+            self.status = "Capture a region first.".into();
+            return;
+        }
         let screen = if mode == Mode::Screen {
             match Display::at_cursor() {
                 Ok(display) => Some(display),
@@ -204,15 +224,26 @@ impl Shotwin {
             let capture = std::panic::catch_unwind(|| {
                 std::thread::sleep(Duration::from_millis(160));
                 match mode {
-                    Mode::Screen => screen.expect("screen target").capture().map(Some),
+                    Mode::Screen => screen
+                        .expect("screen target")
+                        .capture()
+                        .map(|image| Some((image, None))),
+                    Mode::Repeat => {
+                        let area = last_region.expect("repeat target");
+                        capture::desktop(area).map(|image| Some((image, Some(area))))
+                    }
                     Mode::Region | Mode::Window => {
                         let Some(selection) = overlay::select(mode == Mode::Window)? else {
                             return Ok(None);
                         };
                         std::thread::sleep(Duration::from_millis(120));
                         match selection {
-                            overlay::Selection::Window(target) => target.capture().map(Some),
-                            overlay::Selection::Region(area) => capture::desktop(area).map(Some),
+                            overlay::Selection::Window(target) => {
+                                target.capture().map(|image| Some((image, None)))
+                            }
+                            overlay::Selection::Region(area) => {
+                                capture::desktop(area).map(|image| Some((image, Some(area))))
+                            }
                         }
                     }
                 }
@@ -223,7 +254,11 @@ impl Shotwin {
         });
     }
 
-    fn finish_capture(&mut self, ctx: &egui::Context, result: CaptureResult<Option<RgbaImage>>) {
+    fn finish_capture(
+        &mut self,
+        ctx: &egui::Context,
+        result: CaptureResult<Option<(RgbaImage, Option<capture::DesktopRect>)>>,
+    ) {
         self.capturing = false;
         ctx.send_viewport_cmd(ViewportCommand::Visible(true));
         ctx.send_viewport_cmd(ViewportCommand::Focus);
@@ -231,9 +266,76 @@ impl Shotwin {
             ctx.send_viewport_cmd_to(pin.id, ViewportCommand::Visible(true));
         }
         match result {
-            Ok(Some(image)) => self.set_capture(image),
+            Ok(Some((image, area))) => {
+                if area.is_some() {
+                    self.last_region = area;
+                }
+                self.open_image(image);
+            }
             Ok(None) => self.status = "Capture cancelled.".into(),
             Err(error) => self.status = format!("Capture failed: {error}"),
+        }
+    }
+
+    fn open_image(&mut self, image: RgbaImage) {
+        if let Some(previous) = self.image.take() {
+            self.recent.push_front(previous);
+            while self.recent.len() > 8
+                || self.recent.iter().map(|i| i.as_raw().len()).sum::<usize>() > 128 * 1024 * 1024
+            {
+                self.recent.pop_back();
+            }
+        }
+        self.set_capture(image);
+    }
+
+    fn image_sources(&mut self, ui: &mut egui::Ui) {
+        if ui.button("Open image…").on_hover_text("Ctrl+O").clicked() {
+            self.import(false);
+        }
+        if ui.button("Paste image").on_hover_text("Ctrl+V").clicked() {
+            self.import(true);
+        }
+        let mut restore = None;
+        ui.add_enabled_ui(!self.recent.is_empty(), |ui| {
+            ui.menu_button("History", |ui| {
+                for (index, image) in self.recent.iter().enumerate() {
+                    if ui
+                        .button(format!(
+                            "{} · {} × {} px",
+                            index + 1,
+                            image.width(),
+                            image.height()
+                        ))
+                        .clicked()
+                    {
+                        restore = Some(index);
+                        ui.close();
+                    }
+                }
+            });
+        });
+        if let Some(image) = restore.and_then(|index| self.recent.remove(index)) {
+            self.open_image(image);
+            self.status = "Image restored from history.".into();
+        }
+    }
+
+    fn import(&mut self, paste: bool) {
+        let result = if paste {
+            output::paste_image()
+        } else {
+            let Some(path) = rfd::FileDialog::new()
+                .add_filter("Images", &["png", "jpg", "jpeg", "webp"])
+                .pick_file()
+            else {
+                return;
+            };
+            output::open_image(&path)
+        };
+        match result {
+            Ok(image) => self.open_image(image),
+            Err(error) => self.status = format!("Could not open image: {error}"),
         }
     }
 
@@ -241,6 +343,9 @@ impl Shotwin {
         self.editor_open = true;
         self.image = Some(image);
         self.history = History::default();
+        self.layers = Default::default();
+        self.selected = None;
+        self.resize = None;
         self.step = 1;
         self.tool = Tool::Inspect;
         self.zoom = 1.0;
@@ -257,9 +362,20 @@ impl Shotwin {
     }
 
     fn commit(&mut self, image: RgbaImage) {
+        self.commit_layers(image, Default::default());
+    }
+
+    fn commit_layers(&mut self, image: RgbaImage, layers: annotations::Layers) {
         if let Some(previous) = self.image.replace(image) {
-            self.history.record(previous);
+            self.history.record_with_size(
+                (previous, std::mem::replace(&mut self.layers, layers)),
+                |(image, layers)| {
+                    image.as_raw().len()
+                        + layers.base.as_ref().map_or(0, |base| base.as_raw().len())
+                },
+            );
         }
+        self.selected = None;
         self.changed();
     }
 
@@ -410,12 +526,15 @@ impl Shotwin {
             return;
         }
         let previous = self.bindings[index];
-        if self.settings.shortcuts[index] == key && previous == Some(key) {
+        if self.settings.keys()[index] == key && previous == Some(key) {
             return;
         }
-        if self.bindings.iter().enumerate().any(|(i, &bound)| {
-            i != index && (bound == Some(key) || self.settings.shortcuts[i] == key)
-        }) {
+        if self
+            .bindings
+            .iter()
+            .enumerate()
+            .any(|(i, &bound)| i != index && (bound == Some(key) || self.settings.keys()[i] == key))
+        {
             self.status = "Another Shotwin capture mode uses that shortcut.".into();
             return;
         }
@@ -431,7 +550,11 @@ impl Shotwin {
             return;
         }
         let mut settings = self.settings.clone();
-        settings.shortcuts[index] = key;
+        if index == 3 {
+            settings.repeat = key;
+        } else {
+            settings.shortcuts[index] = key;
+        }
         settings.language = self.language.trim().to_owned();
         if let Err(error) = settings.save() {
             if previous != Some(key) {
@@ -456,7 +579,13 @@ impl Shotwin {
     fn capture_controls(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         ui.horizontal_wrapped(|ui| {
             for (mode, name) in ACTIONS {
-                if ui.button(name).clicked() {
+                if ui
+                    .add_enabled(
+                        mode != Mode::Repeat || self.last_region.is_some(),
+                        egui::Button::new(name),
+                    )
+                    .clicked()
+                {
                     self.start(ctx, mode);
                     ui.close();
                 }
@@ -469,7 +598,7 @@ impl Shotwin {
         if self.shortcuts_open {
             let mut open = true;
             let mut requested = None;
-            let shortcuts = self.settings.shortcuts;
+            let shortcuts = self.settings.keys();
             let bindings = self.bindings;
             let writable = self.settings_writable;
             egui::Window::new("Capture shortcuts")
@@ -530,6 +659,7 @@ impl Shotwin {
 
     fn close_editor(&mut self) {
         self.editor_open = false;
+        self.resize = None;
         self.path.clear();
         self.status = "Ready to capture again.".into();
     }
@@ -582,6 +712,10 @@ impl Shotwin {
                         Ok(image) => self.commit(image),
                         Err(error) => self.status = error.into(),
                     }
+                    ui.close();
+                }
+                if ui.button("Resize image…").clicked() {
+                    self.resize = self.image.as_ref().map(RgbaImage::dimensions);
                     ui.close();
                 }
                 if ui.button("Read text (OCR)").clicked() {
@@ -730,14 +864,174 @@ impl Shotwin {
         });
     }
 
-    fn undo(&mut self, redo: bool) {
-        if let Some(image) = &mut self.image {
-            let changed = if redo {
-                self.history.redo(image)
+    fn annotation_controls(&mut self, ui: &mut egui::Ui) {
+        let (Some(index), Some(draft), Some(image)) = (self.selected, &mut self.draft, &self.image)
+        else {
+            return;
+        };
+        if self.tool != Tool::Inspect || !self.editor_open {
+            return;
+        }
+        let original = &self.layers.marks[index];
+        let bounds = if original.tool == Tool::Pen {
+            original.hit_bounds()
+        } else {
+            original.stroke().bounds
+        };
+        let mut target = if original.tool == Tool::Pen {
+            draft.hit_bounds()
+        } else {
+            draft.stroke().bounds
+        };
+        let (width, height) = image.dimensions();
+        let mut apply = false;
+        let mut delete = false;
+        ui.horizontal_wrapped(|ui| {
+            ui.strong(format!("{:?}", draft.tool));
+            ui.label("X");
+            ui.add(egui::DragValue::new(&mut target.x).range(0..=width - 1));
+            ui.label("Y");
+            ui.add(egui::DragValue::new(&mut target.y).range(0..=height - 1));
+            if !matches!(draft.tool, Tool::Text | Tool::Step) {
+                ui.label("W × H");
+                ui.add(egui::DragValue::new(&mut target.width).range(1..=width - target.x));
+                ui.add(egui::DragValue::new(&mut target.height).range(1..=height - target.y));
+            }
+            let mut color = egui::Color32::from_rgba_unmultiplied(
+                draft.color[0],
+                draft.color[1],
+                draft.color[2],
+                draft.color[3],
+            );
+            if ui.color_edit_button_srgba(&mut color).changed() {
+                draft.color = Rgba(color.to_srgba_unmultiplied());
+            }
+            if matches!(draft.tool, Tool::Text | Tool::Step) {
+                ui.text_edit_singleline(&mut draft.text);
+            }
+            apply = ui.button("Apply").clicked();
+            delete = ui.button("Delete annotation").clicked();
+        });
+        target.width = target.width.min(width - target.x);
+        target.height = target.height.min(height - target.y);
+        draft.path = original
+            .path
+            .iter()
+            .map(|&(x, y)| {
+                let scale = |value: u32, start: u32, from: u32, to: u32| {
+                    (u64::from(value.saturating_sub(start)) * u64::from(to - 1)
+                        / u64::from(from.saturating_sub(1).max(1))) as u32
+                };
+                (
+                    target.x + scale(x, bounds.x, bounds.width, target.width),
+                    target.y + scale(y, bounds.y, bounds.height, target.height),
+                )
+            })
+            .collect();
+        if apply || delete {
+            let mut layers = self.layers.clone();
+            if delete {
+                layers.marks.remove(index);
             } else {
-                self.history.undo(image)
+                layers.marks[index] = draft.clone();
+            }
+            match layers.render() {
+                Ok(image) => {
+                    self.commit_layers(image, layers);
+                    self.status = if delete {
+                        "Annotation deleted."
+                    } else {
+                        "Annotation updated."
+                    }
+                    .into();
+                }
+                Err(error) => self.status = error,
+            }
+        }
+    }
+
+    fn resize_dialog(&mut self, ctx: &egui::Context) {
+        let (Some((mut width, mut height)), Some(image)) = (self.resize, &self.image) else {
+            return;
+        };
+        let mut open = true;
+        let mut apply = false;
+        let mut export = false;
+        let mut estimate = false;
+        egui::Window::new("Resize image")
+            .open(&mut open)
+            .collapsible(false)
+            .resizable(false)
+            .show(ctx, |ui| {
+                ui.label(format!(
+                    "Current size: {} × {} px",
+                    image.width(),
+                    image.height()
+                ));
+                ui.horizontal(|ui| {
+                    ui.label("Width");
+                    ui.add(
+                        egui::DragValue::new(&mut width)
+                            .range(1..=32_000)
+                            .suffix(" px"),
+                    );
+                    ui.label("Height");
+                    ui.add(
+                        egui::DragValue::new(&mut height)
+                            .range(1..=32_000)
+                            .suffix(" px"),
+                    );
+                });
+                ui.weak("Resizing flattens annotations. Undo restores the editable version.");
+                ui.horizontal(|ui| {
+                    apply = ui.button("Apply").clicked();
+                    export = ui.button("Apply and Save As…").clicked();
+                    estimate = ui.button("Estimate PNG size").clicked();
+                });
+            });
+        self.resize = open.then_some((width, height));
+        if estimate {
+            self.status = match output::resize_image(image, width, height).and_then(|image| {
+                let mut bytes = std::io::Cursor::new(Vec::new());
+                image
+                    .write_to(&mut bytes, ImageFormat::Png)
+                    .map_err(|error| error.to_string())?;
+                Ok(bytes.position())
+            }) {
+                Ok(bytes) => format!(
+                    "PNG at {width} × {height} px: {:.1} KiB.",
+                    bytes as f64 / 1024.
+                ),
+                Err(error) => error,
             };
+        }
+        if apply || export {
+            match output::resize_image(image, width, height) {
+                Ok(resized) => {
+                    self.resize = None;
+                    self.commit(resized);
+                    self.status = format!("Resized to {width} × {height} px.");
+                    if export {
+                        self.save_as(ctx);
+                    }
+                }
+                Err(error) => self.status = error,
+            }
+        }
+    }
+
+    fn undo(&mut self, redo: bool) {
+        if let Some(image) = self.image.take() {
+            let mut state = (image, std::mem::take(&mut self.layers));
+            let changed = if redo {
+                self.history.redo(&mut state)
+            } else {
+                self.history.undo(&mut state)
+            };
+            self.image = Some(state.0);
+            self.layers = state.1;
             if changed {
+                self.selected = None;
                 self.changed();
                 self.status = if redo {
                     "Edit restored."
@@ -754,7 +1048,7 @@ impl Shotwin {
             ui.centered_and_justified(|ui| {
                 ui.vertical_centered(|ui| {
                     ui.heading("Capture what you need");
-                    ui.label("Select Region, Window, Screen, or Scrolling Area above.");
+                    ui.label("Select Region, Window, or Screen above.");
                     ui.add_space(12.0);
                     ui.weak("Ctrl+C copies the result. Ctrl+S saves it to Desktop.");
                 });
@@ -780,15 +1074,40 @@ impl Shotwin {
             image_rect,
             egui::Image::new((texture.id(), size))
                 .alt_text("Captured image")
-                .sense(if self.tool == Tool::Inspect {
-                    egui::Sense::hover()
-                } else if self.tool == Tool::Color {
+                .sense(if matches!(self.tool, Tool::Inspect | Tool::Color) {
                     egui::Sense::click()
                 } else {
                     egui::Sense::click_and_drag()
                 }),
         );
-        if self.tool == Tool::Inspect || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+        if self.tool == Tool::Inspect {
+            if response.clicked()
+                && let Some(pos) = response.interact_pointer_pos()
+            {
+                let pixel = (pos - response.rect.min) / response.rect.size()
+                    * egui::vec2(image.width() as f32, image.height() as f32);
+                self.selected = self.layers.hit(pixel.x as u32, pixel.y as u32);
+                self.draft = self.selected.map(|index| self.layers.marks[index].clone());
+            }
+            if let Some(mark) = self.selected.and_then(|index| self.layers.marks.get(index)) {
+                let b = mark.hit_bounds();
+                let scale =
+                    response.rect.size() / egui::vec2(image.width() as f32, image.height() as f32);
+                let outline = egui::Rect::from_min_size(
+                    response.rect.min + egui::vec2(b.x as f32, b.y as f32) * scale,
+                    egui::vec2(b.width as f32, b.height as f32) * scale,
+                )
+                .expand(4.);
+                ui.painter().rect_stroke(
+                    outline,
+                    2.,
+                    egui::Stroke::new(1.5, egui::Color32::LIGHT_BLUE),
+                    egui::StrokeKind::Outside,
+                );
+            }
+            return;
+        }
+        if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
             self.path.clear();
             return;
         }
@@ -858,7 +1177,16 @@ impl Shotwin {
                 if self.tool == Tool::Step {
                     self.step += 1;
                 }
-                self.commit(image);
+                if annotations::editable(self.tool) {
+                    let mut layers = self.layers.clone();
+                    if layers.base.is_none() {
+                        layers.base = self.image.clone().map(std::sync::Arc::new);
+                    }
+                    layers.marks.push(annotations::Mark::from(stroke));
+                    self.commit_layers(image, layers);
+                } else {
+                    self.commit(image);
+                }
                 self.status = format!("{:?} applied.", self.tool);
             }
             Err(error) => {
@@ -939,6 +1267,17 @@ impl eframe::App for Shotwin {
                 _ => None,
             })
             .unwrap_or(std::ptr::null_mut());
+        if !self.capturing && !ctx.text_edit_focused() {
+            if ui.input(|i| i.modifiers.ctrl && i.key_pressed(Key::O)) {
+                self.import(false);
+            }
+            if ui.input(|i| {
+                i.modifiers.ctrl && i.key_pressed(Key::V)
+                    || i.events.iter().any(|e| matches!(e, egui::Event::Paste(_)))
+            }) {
+                self.import(true);
+            }
+        }
         if self.editor_open && !self.capturing && !ctx.text_edit_focused() {
             if ui.input(|i| {
                 i.modifiers.ctrl && i.key_pressed(Key::C) || i.events.contains(&egui::Event::Copy)
@@ -981,6 +1320,9 @@ impl eframe::App for Shotwin {
                     self.editor_open = true;
                     self.status = "Capture ready · Ctrl+C copies · Ctrl+S saves to Desktop.".into();
                 }
+                ui.horizontal_wrapped(|ui| self.image_sources(ui));
+                self.annotation_controls(ui);
+                self.resize_dialog(&ctx);
                 ui.label(&self.status);
                 ui.separator();
                 if self.editor_open

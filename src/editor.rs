@@ -44,14 +44,22 @@ pub fn arrowhead(tail: (f32, f32), tip: (f32, f32), width: f32) -> Option<[(f32,
 pub const PIXEL_LIMIT: u64 = 32_000_000;
 const HISTORY_BYTES: usize = 128 * 1024 * 1024;
 
-#[derive(Default)]
-pub struct History {
-    undo: Vec<RgbaImage>,
-    redo: Vec<RgbaImage>,
+pub struct History<T = RgbaImage> {
+    undo: Vec<T>,
+    redo: Vec<T>,
 }
 
-impl History {
-    pub fn record(&mut self, image: RgbaImage) {
+impl<T> Default for History<T> {
+    fn default() -> Self {
+        Self {
+            undo: vec![],
+            redo: vec![],
+        }
+    }
+}
+
+impl<T> History<T> {
+    pub fn record_with_size(&mut self, image: T, size: impl Fn(&T) -> usize) {
         self.redo.clear();
         self.undo.push(image);
         let mut bytes = 0;
@@ -61,14 +69,14 @@ impl History {
             .rev()
             .take(20)
             .take_while(|img| {
-                bytes += img.as_raw().len();
+                bytes += size(img);
                 bytes <= HISTORY_BYTES
             })
             .count();
         self.undo.drain(..self.undo.len() - keep);
     }
 
-    pub fn undo(&mut self, image: &mut RgbaImage) -> bool {
+    pub fn undo(&mut self, image: &mut T) -> bool {
         let Some(previous) = self.undo.pop() else {
             return false;
         };
@@ -76,7 +84,7 @@ impl History {
         true
     }
 
-    pub fn redo(&mut self, image: &mut RgbaImage) -> bool {
+    pub fn redo(&mut self, image: &mut T) -> bool {
         let Some(next) = self.redo.pop() else {
             return false;
         };
@@ -448,7 +456,7 @@ mod tests {
         assert_eq!(*edited.get_pixel(1, 1), Rgba([0, 0, 0, 255]));
         assert_eq!(edited.get_pixel(0, 0), original.get_pixel(0, 0));
         let mut history = History::default();
-        history.record(original.clone());
+        history.record_with_size(original.clone(), |i| i.as_raw().len());
         assert!(history.undo(&mut edited));
         assert_eq!(edited, original);
         assert!(history.redo(&mut edited));

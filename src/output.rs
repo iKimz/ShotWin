@@ -187,3 +187,75 @@ mod tests {
         assert_eq!(&data[124..], &[3, 2, 1, 4, 3, 2, 1, 4]);
     }
 }
+
+fn validate_size(width: u32, height: u32) -> Result<(), String> {
+    if width == 0
+        || height == 0
+        || u64::from(width) * u64::from(height) > crate::editor::PIXEL_LIMIT
+    {
+        return Err("Use a non-empty image of up to 32 megapixels.".into());
+    }
+    Ok(())
+}
+
+pub fn open_image(path: &Path) -> Result<RgbaImage, String> {
+    let reader = image::ImageReader::open(path)
+        .and_then(image::ImageReader::with_guessed_format)
+        .map_err(|error| error.to_string())?;
+    let (width, height) = reader
+        .into_dimensions()
+        .map_err(|error| error.to_string())?;
+    validate_size(width, height)?;
+    let mut reader = image::ImageReader::open(path)
+        .and_then(image::ImageReader::with_guessed_format)
+        .map_err(|error| error.to_string())?;
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(width);
+    limits.max_image_height = Some(height);
+    reader.limits(limits);
+    reader
+        .decode()
+        .map(|image| image.to_rgba8())
+        .map_err(|error| error.to_string())
+}
+
+pub fn paste_image() -> Result<RgbaImage, String> {
+    let mut clipboard = arboard::Clipboard::new().map_err(|error| error.to_string())?;
+    let image = clipboard.get_image().map_err(|error| error.to_string())?;
+    let width = u32::try_from(image.width).map_err(|error| error.to_string())?;
+    let height = u32::try_from(image.height).map_err(|error| error.to_string())?;
+    validate_size(width, height)?;
+    RgbaImage::from_raw(width, height, image.bytes.into_owned())
+        .ok_or_else(|| "Invalid clipboard image.".into())
+}
+
+pub fn resize_image(image: &RgbaImage, width: u32, height: u32) -> Result<RgbaImage, String> {
+    validate_size(width, height)?;
+    Ok(image::imageops::resize(
+        image,
+        width,
+        height,
+        image::imageops::FilterType::Lanczos3,
+    ))
+}
+
+#[cfg(test)]
+mod import_tests {
+    use super::*;
+
+    #[test]
+    fn png_import_resize_and_export_round_trip() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("sample.png");
+        let original = RgbaImage::from_pixel(8, 4, image::Rgba([200, 60, 10, 255]));
+        save(&original, &path, ImageFormat::Png).unwrap();
+        let imported = open_image(&path).unwrap();
+        assert_eq!(original, imported);
+        let resized = resize_image(&imported, 4, 2).unwrap();
+        assert_eq!(resized.dimensions(), (4, 2));
+        let exported = temp.path().join("resized.png");
+        save(&resized, &exported, ImageFormat::Png).unwrap();
+        assert_eq!(open_image(&exported).unwrap(), resized);
+        assert!(resize_image(&original, 10_000, 10_000).is_err());
+    }
+}
